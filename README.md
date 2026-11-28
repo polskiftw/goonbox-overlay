@@ -97,7 +97,12 @@ upstream-removed `NEW_DYNAREC` build option is no longer exposed; remove
 - `disasm` (on): build the Zydis-backed Qt memory viewer disassembler; turn it off to omit that feature.
 - `vfio` (off): permit experimental PCI device passthrough. Requires `experimental` and installs a privileged VFIO setup helper and polkit policy.
 
-Audio backends follow `openal`: when disabled, 86Box uses FAudio instead.
+86Box now requires OpenAL in both builds. The `openal` USE flag keeps
+OpenAL as the default output. With `-openal`, the build also enables FAudio
+and keeps it as the default when no output backend is set. The `-openal`
+build can still select OpenAL explicitly or use it for audio capture.
+An explicit backend setting (including None) overrides the default
+when that backend is available.
 The `vde` USE flag now fully controls VDE detection, including on machines
 where its headers happen to be installed.
 

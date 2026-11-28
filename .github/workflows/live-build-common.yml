@@ -8,6 +8,11 @@ on:
         type: string
         required: true
 
+      audio-use:
+        description: "86Box audio USE setting (openal or -openal)"
+        type: string
+        default: openal
+
 permissions:
   contents: read
 
@@ -25,6 +30,7 @@ jobs:
       - name: Compile selected ebuild(s) in Gentoo
         env:
           LIVE_TARGET: ${{ inputs.target }}
+          AUDIO_USE: ${{ inputs.audio-use }}
         run: |
           set -euxo pipefail
           docker pull gentoo/portage:latest
@@ -46,6 +52,7 @@ jobs:
             --volumes-from "$snapshot_mount" \
             -v "$GITHUB_WORKSPACE:/work/goonbox-overlay:ro" \
             -e LIVE_TARGET \
+            -e AUDIO_USE \
             gentoo/stage3:latest \
             /bin/bash -euxo pipefail -c '
               ln -s /work/goonbox-overlay /var/db/repos/goonbox-overlay
@@ -96,7 +103,24 @@ jobs:
               export MAKEOPTS="-j2"
               case "${LIVE_TARGET}" in
                 86box)
-                  emerge --noreplace --with-bdeps=y --verbose =app-emulation/86Box-9999
+                  case "${AUDIO_USE}" in openal|-openal) ;; *) exit 2 ;; esac
+                  printf "app-emulation/86Box %s\n" "${AUDIO_USE}" > /etc/portage/package.use/86box-audio
+                  atom="=app-emulation/86Box-9999::goonbox-overlay"
+                  emerge --color=n --pretend --verbose --tree --with-bdeps=y "$atom"
+                  emerge --color=n --noreplace --with-bdeps=y --verbose "$atom"
+                  vdb=/var/db/pkg/app-emulation/86Box-9999
+                  test -s "$vdb/CONTENTS"
+                  grep -qx goonbox-overlay "$vdb/repository"
+                  printf "86Box tested audio USE: %s\n" "${AUDIO_USE}"
+                  grep -q "libopenal\.so" "$vdb/NEEDED.ELF.2"
+                  if [[ ${AUDIO_USE} == openal ]]; then
+                    grep -qw openal "$vdb/USE"
+                    if grep -qi "libfaudio\.so" "$vdb/NEEDED.ELF.2"; then exit 1; fi
+                  else
+                    if grep -qw openal "$vdb/USE"; then exit 1; fi
+                    grep -qi "libfaudio\.so" "$vdb/NEEDED.ELF.2"
+                  fi
+                  if [[ -f $vdb/EGIT_VERSION ]]; then cat "$vdb/EGIT_VERSION"; fi
                   ;;
                 ship-of-harkinian)
                   atom="=games-action/ship-of-harkinian-9999::goonbox-overlay"

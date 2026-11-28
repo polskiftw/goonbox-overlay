@@ -27,6 +27,11 @@ jobs:
     # Same-repo pull requests already get a push run; avoid duplicate builds.
     # Fork PRs still run because they do not trigger push CI in this repository.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    strategy:
+      fail-fast: false
+      matrix:
+        audio-use: [openal, "-openal"]
     uses: ./.github/workflows/live-build-common.yml
     with:
       target: 86box
+      audio-use: ${{ matrix.audio-use }}

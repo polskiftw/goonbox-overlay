@@ -23,13 +23,13 @@ DEPEND="
 	media-libs/libpng:=
 	media-libs/libsdl3
 	media-libs/libsndfile
+	media-libs/openal
 	media-libs/rtmidi
 	net-libs/libslirp
 	virtual/zlib:=
 	fluidsynth? ( media-sound/fluidsynth:= )
 	!openal? ( app-emulation/faudio )
 	munt? ( media-libs/munt-mt32emu )
-	openal? ( media-libs/openal )
 	vde? ( net-misc/vde )
 	qt6? (
 		dev-util/vulkan-headers
@@ -56,11 +56,14 @@ BDEPEND="
 	)
 "
 
+PATCHES=( "${FILESDIR}/${PN}-9999-prefer-faudio.patch" )
+
 src_configure() {
 	# LTO needs to be filtered
 	# See https://bugs.gentoo.org/854507
 	filter-lto
 	append-flags -fno-strict-aliasing
+	use openal || append-cflags -DGOONBOX_PREFER_FAUDIO
 
 	local mycmakeargs=(
 		-DCPPTHREADS="$(usex threads)"
@@ -72,6 +75,7 @@ src_configure() {
 		-DDISCORD="$(usex discord)"
 		-DDISASM="$(usex disasm)"
 		-DDYNAREC="ON"
+		-DFAUDIO="$(usex openal OFF ON)"
 		-DFLUIDSYNTH="$(usex fluidsynth)"
 		# find_path(HAS_VDE) must not auto-enable VDE with USE=-vde.
 		# An empty defined cache PATH skips its search; the enabled path is
@@ -80,7 +84,6 @@ src_configure() {
 		-DMINITRACE="OFF"
 		-DMUNT="$(usex munt)"
 		-DMUNT_EXTERNAL="$(usex munt)"
-		-DOPENAL="$(usex openal)"
 		-DPREFER_STATIC="OFF"
 		-DQT="$(usex qt6)"
 		-DRELEASE="ON"

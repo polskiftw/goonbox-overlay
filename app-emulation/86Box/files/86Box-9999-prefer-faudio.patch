@@ -1,0 +1,23 @@
+Preserve the overlay USE=-openal audio default after upstream #9092,
+without modifying explicit backend choices or OpenAL input support.
+
+--- a/src/sound/snd_backend.c
++++ b/src/sound/snd_backend.c
+@@ -91,10 +91,16 @@
+     return sound_backend_valid(backend) ? sound_backends[backend].backend->name : "None";
+ }
+ 
+-/* OpenAL if available, otherwise the first real backend, or None if there is none. */
++/* Keep the Gentoo USE=-openal default when both backends are built. */
+ int
+ sound_backend_get_default(void)
+ {
++#if defined(GOONBOX_PREFER_FAUDIO) && defined(SND_BACKEND_XAUDIO2)
++    for (int c = 1; sound_backends[c].backend != NULL; c++) {
++        if (!strcmp(sound_backends[c].backend->internal_name, "xaudio2"))
++            return c;
++    }
++#endif
+     for (int c = 1; sound_backends[c].backend != NULL; c++) {
+         if (!strcmp(sound_backends[c].backend->internal_name, "openal"))
+             return c;
