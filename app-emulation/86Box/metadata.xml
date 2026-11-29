@@ -13,6 +13,7 @@
 		<flag name="fluidsynth">Enable MIDI support through <pkg>media-sound/fluidsynth</pkg>.</flag>
 		<flag name="librashader">Build Qt Vulkan shader support and install the required librashader runtime automatically.</flag>
 		<flag name="munt">Enable MIDI MT-32 support through <pkg>media-libs/munt-mt32emu</pkg>.</flag>
+		<flag name="sndio">Build the optional sndio audio backend using <pkg>media-sound/sndio</pkg>.</flag>
 		<flag name="soundcanvas">Enable Sound Canvas CLAP host support.</flag>
 		<flag name="roms">Install the full upstream firmware collection using <pkg>app-emulation/86Box-roms</pkg>.</flag>
 		<flag name="vfio">Allow experimental VFIO PCI passthrough, installing the privileged device helper and polkit policy; requires experimental.</flag>

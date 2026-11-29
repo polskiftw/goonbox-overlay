@@ -30,8 +30,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        audio-use: [openal, "-openal"]
+        include:
+          - audio-use: openal
+            sndio-use: "-sndio"
+          - audio-use: "-openal"
+            sndio-use: "-sndio"
+          - audio-use: openal
+            sndio-use: sndio
     uses: ./.github/workflows/live-build-common.yml
     with:
       target: 86box
       audio-use: ${{ matrix.audio-use }}
+      sndio-use: ${{ matrix.sndio-use }}

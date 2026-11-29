@@ -13,6 +13,11 @@ on:
         type: string
         default: openal
 
+      sndio-use:
+        description: "86Box sndio USE setting (sndio or -sndio)"
+        type: string
+        default: "-sndio"
+
 permissions:
   contents: read
 
@@ -31,6 +36,7 @@ jobs:
         env:
           LIVE_TARGET: ${{ inputs.target }}
           AUDIO_USE: ${{ inputs.audio-use }}
+          SNDIO_USE: ${{ inputs.sndio-use }}
         run: |
           set -euxo pipefail
           docker pull gentoo/portage:latest
@@ -53,6 +59,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/work/goonbox-overlay:ro" \
             -e LIVE_TARGET \
             -e AUDIO_USE \
+            -e SNDIO_USE \
             gentoo/stage3:latest \
             /bin/bash -euxo pipefail -c '
               ln -s /work/goonbox-overlay /var/db/repos/goonbox-overlay
@@ -104,7 +111,8 @@ jobs:
               case "${LIVE_TARGET}" in
                 86box)
                   case "${AUDIO_USE}" in openal|-openal) ;; *) exit 2 ;; esac
-                  printf "app-emulation/86Box %s\n" "${AUDIO_USE}" > /etc/portage/package.use/86box-audio
+                  case "${SNDIO_USE}" in sndio|-sndio) ;; *) exit 2 ;; esac
+                  printf "app-emulation/86Box %s %s\n" "${AUDIO_USE}" "${SNDIO_USE}" > /etc/portage/package.use/86box-audio
                   atom="=app-emulation/86Box-9999::goonbox-overlay"
                   emerge --color=n --pretend --verbose --tree --with-bdeps=y "$atom"
                   emerge --color=n --noreplace --with-bdeps=y --verbose "$atom"
@@ -119,6 +127,13 @@ jobs:
                   else
                     if grep -qw openal "$vdb/USE"; then exit 1; fi
                     grep -qi "libfaudio\.so" "$vdb/NEEDED.ELF.2"
+                  fi
+                  if [[ ${SNDIO_USE} == sndio ]]; then
+                    grep -qw sndio "$vdb/USE"
+                    grep -q "libsndio\.so" "$vdb/NEEDED.ELF.2"
+                  else
+                    if grep -qw sndio "$vdb/USE"; then exit 1; fi
+                    if grep -q "libsndio\.so" "$vdb/NEEDED.ELF.2"; then exit 1; fi
                   fi
                   if [[ -f $vdb/EGIT_VERSION ]]; then cat "$vdb/EGIT_VERSION"; fi
                   ;;

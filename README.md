@@ -93,6 +93,7 @@ upstream-removed `NEW_DYNAREC` build option is no longer exposed; remove
 - `roms` (off): install the separately managed firmware ROM collection.
 - `librashader` (on): compile Qt Vulkan shader support and automatically
   install `media-libs/librashader[vulkan]`. Requires `qt6`.
+- `sndio` (off): build the optional sndio backend and make it selectable in Preferences.
 - `soundcanvas` (on): compile Sound Canvas CLAP host support.
 - `disasm` (on): build the Zydis-backed Qt memory viewer disassembler; turn it off to omit that feature.
 - `vfio` (off): permit experimental PCI device passthrough. Requires `experimental` and installs a privileged VFIO setup helper and polkit policy.

@@ -13,7 +13,7 @@ HOMEPAGE="https://github.com/86Box/86Box"
 
 LICENSE="GPL-2+"
 SLOT="0"
-IUSE="+disasm discord experimental +fluidsynth +librashader +munt +openal +qt6 roms +soundcanvas +threads vde vfio vnc"
+IUSE="+disasm discord experimental +fluidsynth +librashader +munt +openal +qt6 roms sndio +soundcanvas +threads vde vfio vnc"
 REQUIRED_USE="librashader? ( qt6 ) vfio? ( experimental )"
 
 DEPEND="
@@ -30,6 +30,7 @@ DEPEND="
 	fluidsynth? ( media-sound/fluidsynth:= )
 	!openal? ( app-emulation/faudio )
 	munt? ( media-libs/munt-mt32emu )
+	sndio? ( media-sound/sndio:= )
 	vde? ( net-misc/vde )
 	qt6? (
 		dev-util/vulkan-headers
@@ -89,6 +90,7 @@ src_configure() {
 		-DRELEASE="ON"
 		-DRTMIDI="ON"
 		-DSDL2="OFF"
+		-DSNDIO="$(usex sndio)"
 		-DSOUNDCANVAS="$(usex soundcanvas)"
 		$(usex qt6 '-DUSE_QT6=ON' '')
 		-DVFIO="$(usex vfio)"
