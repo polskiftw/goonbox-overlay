@@ -32,6 +32,10 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Test 86Box revision verifier
+        if: inputs.target == '86box'
+        run: python3 .github/scripts/test_check_86box_revision.py
+
       - name: Compile selected ebuild(s) in Gentoo
         env:
           LIVE_TARGET: ${{ inputs.target }}
@@ -54,7 +58,17 @@ jobs:
             gentoo/portage:latest /bin/true
           trap 'docker rm -f goonbox-overlay-build-snapshot >/dev/null 2>&1 || true' EXIT
 
+          receipt_args=()
+          if [[ $LIVE_TARGET == 86box ]]; then
+            receipt_dir="$RUNNER_TEMP/goonbox-86box-validation"
+            mkdir -m 700 "$receipt_dir"
+            export OVERLAY_COMMIT
+            OVERLAY_COMMIT=$(git rev-parse HEAD)
+            receipt_args=(-v "$receipt_dir:/work/receipt" -e OVERLAY_COMMIT)
+          fi
+
           docker run --rm \
+            "${receipt_args[@]}" \
             --volumes-from "$snapshot_mount" \
             -v "$GITHUB_WORKSPACE:/work/goonbox-overlay:ro" \
             -e LIVE_TARGET \
@@ -115,7 +129,8 @@ jobs:
                   printf "app-emulation/86Box %s %s\n" "${AUDIO_USE}" "${SNDIO_USE}" > /etc/portage/package.use/86box-audio
                   atom="=app-emulation/86Box-9999::goonbox-overlay"
                   emerge --color=n --pretend --verbose --tree --with-bdeps=y "$atom"
-                  emerge --color=n --noreplace --with-bdeps=y --verbose "$atom"
+                  build_log=$(mktemp)
+                  emerge --color=n --noreplace --with-bdeps=y --verbose "$atom" | tee "$build_log"
                   vdb=/var/db/pkg/app-emulation/86Box-9999
                   test -s "$vdb/CONTENTS"
                   grep -qx goonbox-overlay "$vdb/repository"
@@ -135,7 +150,8 @@ jobs:
                     if grep -qw sndio "$vdb/USE"; then exit 1; fi
                     if grep -q "libsndio\.so" "$vdb/NEEDED.ELF.2"; then exit 1; fi
                   fi
-                  if [[ -f $vdb/EGIT_VERSION ]]; then cat "$vdb/EGIT_VERSION"; fi
+                  python3 /work/goonbox-overlay/.github/scripts/check-86box-revision.py -- \
+                    "$build_log" "$vdb" "$OVERLAY_COMMIT" "$AUDIO_USE" "$SNDIO_USE" > /work/receipt/86box.json
                   ;;
                 ship-of-harkinian)
                   atom="=games-action/ship-of-harkinian-9999::goonbox-overlay"
@@ -188,3 +204,21 @@ jobs:
                 *) echo "Unknown target: ${LIVE_TARGET}" >&2; exit 2 ;;
               esac
             '
+
+      - name: Summarize verified 86Box source
+        if: inputs.target == '86box'
+        run: |
+          {
+            printf '### 86Box Gentoo validation\n\n'
+            printf '```json\n'
+            cat "$RUNNER_TEMP/goonbox-86box-validation/86box.json"
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload verified 86Box source receipt
+        if: inputs.target == '86box'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: 86box-revision-${{ inputs.audio-use }}-${{ inputs.sndio-use }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/goonbox-86box-validation/86box.json
+          if-no-files-found: error
