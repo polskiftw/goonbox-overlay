@@ -11,7 +11,8 @@ inherit cmake flag-o-matic git-r3 xdg-utils
 DESCRIPTION="Emulator of x86-based machines based on PCem"
 HOMEPAGE="https://github.com/86Box/86Box"
 
-LICENSE="GPL-2+ MIT"
+# BSD for bundled SAASound; MIT for the XTCE-Blue CPU cores.
+LICENSE="BSD GPL-2+ MIT"
 SLOT="0"
 IUSE="+disasm discord experimental +fluidsynth +librashader +munt +openal +qt6 roms sndio +soundcanvas +threads vde vfio vnc"
 REQUIRED_USE="librashader? ( qt6 ) vfio? ( experimental )"
@@ -108,6 +109,11 @@ src_install() {
 	# Retain the copyright and license notice for the bundled XTCE-Blue cores.
 	if [[ -f src/cpu/xtce/LICENSE ]]; then
 		newdoc src/cpu/xtce/LICENSE XTCE-Blue-LICENSE
+	fi
+
+	# SAASound is statically linked and requires its notice with binaries.
+	if [[ -f src/sound/saasound/LICENCE ]]; then
+		newdoc src/sound/saasound/LICENCE SAASound-LICENSE
 	fi
 }
 
