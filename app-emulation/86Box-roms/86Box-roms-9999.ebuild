@@ -19,7 +19,7 @@ SLOT="0"
 RESTRICT="bindist mirror"
 
 src_install() {
-	local romdir
+	local romdir chip rom
 
 	insinto /usr/share/86Box/roms
 	# Install every current top-level ROM directory, including new ones
@@ -27,5 +27,15 @@ src_install() {
 	for romdir in "${S}"/*; do
 		[[ -d ${romdir} ]] || continue
 		doins -r "${romdir}" || die "Failed to install ${romdir}"
+	done
+
+	# Keep the old PC-9801VX paths usable by installed emulator builds
+	# from before upstream moved the four chip dumps into pc9801vx.
+	for chip in 01 02 03 04; do
+		rom="nec_d27c256d-15_cpu_extboard_yll${chip}.bin"
+		[[ -f ${S}/machines/pc9801vx/${rom} ]] || continue
+		[[ ! -e ${S}/machines/pc9801/${rom} && ! -L ${S}/machines/pc9801/${rom} ]] || continue
+		dosym "../pc9801vx/${rom}" "/usr/share/86Box/roms/machines/pc9801/${rom}" ||
+			die "Failed to preserve the old PC-9801VX path for ${rom}"
 	done
 }
