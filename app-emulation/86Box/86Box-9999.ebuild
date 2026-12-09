@@ -5,6 +5,8 @@ EAPI=8
 
 EGIT_REPO_URI="https://github.com/86Box/86Box.git"
 EGIT_BRANCH="master"
+# Keep the last validated audio backends while upstream #9615 is evaluated.
+EGIT_COMMIT="943cf2256f45c104d93b23f9ac29af89f6c41dd5"
 
 inherit cmake flag-o-matic git-r3 xdg-utils
 
