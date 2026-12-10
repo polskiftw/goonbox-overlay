@@ -60,7 +60,10 @@ BDEPEND="
 	)
 "
 
-PATCHES=( "${FILESDIR}/${PN}-9999-prefer-faudio.patch" )
+PATCHES=(
+	"${FILESDIR}/${PN}-9999-prefer-faudio.patch"
+	"${FILESDIR}/${PN}-9999-ad1816-stereo-stride.patch"
+)
 
 src_configure() {
 	# LTO needs to be filtered
