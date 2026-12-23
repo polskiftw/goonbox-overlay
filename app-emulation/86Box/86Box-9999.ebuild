@@ -11,11 +11,11 @@ inherit cmake flag-o-matic git-r3 xdg
 DESCRIPTION="Emulator of x86-based machines based on PCem"
 HOMEPAGE="https://86box.net/ https://github.com/86Box/86Box"
 
-LICENSE="BSD BSD-2 GPL-2+ LGPL-2.1 MIT"
+LICENSE="BSD BSD-2 GPL-2+ LGPL-2.1 LGPL-3+ MIT public-domain"
 SLOT="0"
 IUSE="
 	automation +disasm discord experimental +fluidsynth gdbstub +jit +librashader
-	modem-config +munt +qt6 rage128-maxx rage128-vulkan rendition roms +rtmidi
+	modem-config +munt +qt6 rage128-maxx +rage128-vulkan +rendition roms +rtmidi
 	sdl-imgui sdl-shaders +soundcanvas +threads vde vfio vnc
 	vserver-ftp vserver-ipx vserver-netbeui vserver-netboot vserver-pptp
 	vserver-smb vserver-wins
@@ -148,6 +148,9 @@ src_install() {
 	newdoc src/disk/minivhd/LICENSE MiniVHD-LICENSE
 	newdoc src/osd/imgui/LICENSE.txt ImGui-LICENSE
 	newdoc src/cdrom/libchdr/LICENSE.txt libchdr-LICENSE
+	# ymfm keeps its BSD notice in the header rather than a separate license file.
+	sed '/^#ifndef /,$d' src/sound/ymfm/ymfm.h > "${T}/YMFM-LICENSE" || die
+	dodoc "${T}/YMFM-LICENSE"
 	if use disasm; then
 		newdoc src/qt/zydis/zydis/LICENSE Zydis-LICENSE
 		newdoc src/qt/zydis/zycore/LICENSE Zycore-LICENSE

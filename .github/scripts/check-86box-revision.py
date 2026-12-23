@@ -75,6 +75,7 @@ def verify_features(work, flags):
             option(key, enabled)
         if define:
             check(f"-D{define}", define in defines, enabled)
+    option("RDV2X_REGISTER_RESEARCH_CARDS", "rendition" in flags)
     for key in ("ENABLE_VSERVER_RARP", "ENABLE_VSERVER_BOOTP"):
         option(key, "vserver-netboot" in flags)
         check(key, key in defines, "vserver-netboot" in flags)
@@ -115,6 +116,7 @@ def verify_install(work, flags):
         "libQt6Core": "qt6", "libmt32emu": "munt", "libfluidsynth": "fluidsynth",
         "librtmidi": "rtmidi", "libvncserver": "vnc", "libGLESv2": "sdl-shaders",
         "librashader": False, "libvdeplug": False, "libSDL2": False,
+        "libFAudio": False, "libsndio": False,
     }.items():
         check(lib, any(name.startswith(lib + ".so") for name in needed), flag is None or flag in flags)
     helper = Path("/usr/libexec/86box/vfio-setup")
@@ -124,8 +126,8 @@ def verify_install(work, flags):
     if "vfio" in flags:
         check("executable helper", os.access(helper, os.X_OK), True)
         check("policy helper path", str(helper) in policy.read_text(), True)
-    if "roms" in flags:
-        check("ROM package", Path("/var/db/pkg/app-emulation/86Box-roms-9999/CONTENTS").is_file(), True)
+    check("ROM package", Path("/var/db/pkg/app-emulation/86Box-roms-9999/CONTENTS").is_file(),
+          "roms" in flags)
     if "librashader" in flags:
         # Use the emulator's own dlopen wrapper. Missing symbols fall back to no-ops.
         probe = work / "check-libra"

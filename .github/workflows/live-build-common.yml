@@ -119,7 +119,7 @@ jobs:
               case "${LIVE_TARGET}" in
                 86box)
                   case $BOX_PROFILE in
-                    default) flags="disasm fluidsynth jit librashader munt qt6 rtmidi soundcanvas threads" ;;
+                    default) flags="disasm fluidsynth jit librashader munt qt6 rage128-vulkan rendition rtmidi soundcanvas threads" ;;
                     minimal) flags="" ;;
                     maximum)
                       flags="automation disasm discord experimental fluidsynth jit librashader modem-config munt qt6
@@ -136,6 +136,10 @@ jobs:
                     echo "app-emulation/86Box -* $flags" > /etc/portage/package.use/86box
                   fi
                   echo "media-libs/libsdl3 X opengl" >> /etc/portage/package.use/graphics-ci
+                  if [[ $BOX_PROFILE == maximum ]]; then
+                    # Also exercise the revised versioned library with both runtimes and optional outputs.
+                    echo "media-libs/librashader opengl static-libs tools" >> /etc/portage/package.use/graphics-ci
+                  fi
                   atom="=app-emulation/86Box-9999::goonbox-overlay"
                   emerge --color=n --pretend --verbose --tree --with-bdeps=y "$atom"
 
@@ -146,6 +150,10 @@ jobs:
                     --binpkg-respect-use=y --binpkg-changed-deps=y
                     --usepkg-exclude="app-emulation/86Box app-emulation/86Box-roms media-libs/librashader")
                   emerge "${opts[@]}" --onlydeps "$atom"
+                  if [[ $BOX_PROFILE == maximum ]]; then
+                    test -x /usr/bin/librashader-cli
+                    compgen -G "/usr/lib*/librashader.a" > /dev/null
+                  fi
                   if [[ $BOX_PROFILE == minimal ]]; then
                     # Challenge both negative header probes with the providers installed.
                     emerge "${opts[@]}" net-misc/vde dev-util/vulkan-headers

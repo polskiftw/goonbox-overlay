@@ -33,7 +33,7 @@ Packages from this repository will appear as `::goonbox-overlay`.
 | `games-action/ship-of-harkinian-9999` | Live native Linux build of Ship of Harkinian, tracking upstream `develop` |
 | `app-emulation/86Box-9999` | Live 86Box emulator following upstream `master` |
 | `app-emulation/86Box-roms-9999` | Upstream ROM collection, installed into 86Box's system ROM path |
-| `media-libs/librashader-0.12.1` | Source-built Vulkan shader runtime for 86Box |
+| `media-libs/librashader-0.12.1-r1` | Source-built Vulkan shader runtime for 86Box |
 | `media-gfx/rnote` | GTK4 handwritten notes and infinite-canvas drawing, built from source with offline Cargo dependencies |
 
 ## Rnote: source-built drawing and handwriting
@@ -94,9 +94,11 @@ Syncing the overlay alone leaves the installed binaries and firmware unchanged.
 Remove `openal`, `sndio` and their negative forms from 86Box entries in
 `package.use`. OpenAL is always required. Remove any old `new-dynarec`
 setting as well. Use `-jit` for the CPU interpreter. SDL users must disable
-the default Qt-only features as shown below. Enable `rendition` to keep
-the experimental Vérité cards, and `rage128-maxx` for the dual-GPU MAXX.
-Neither requires enabling the rest of the development hardware.
+the default Qt-only features as shown below. Rendition Vérité cards and
+the Rage 128 Vulkan rasterizer remain enabled by default, as in the
+previous default Qt build. Enable `rage128-maxx` explicitly if you used
+the dual-GPU MAXX with `experimental` before; it no longer follows that
+flag automatically.
 
 ### Installation
 
@@ -168,8 +170,8 @@ effective settings with `emerge -pv =app-emulation/86Box-9999`.
 | `experimental` | Off | Development hardware including Matrox G100, Super I/O detection and AC'97 softmodem code. | `DEV_BRANCH` |
 | `vfio` | Off | PCI passthrough, privileged setup helper and polkit policy. Requires `experimental`. | `VFIO` |
 | `rage128-maxx` | Off | Experimental ATI Rage Fury MAXX. | `RAGE128_MAXX` |
-| `rage128-vulkan` | Off | Optional Rage 128 Vulkan rasterizer in either frontend. Also enable it in the emulated card settings. | `R128_VULKAN_INCLUDE_DIR` header probe |
-| `rendition` | Off | Build and register experimental Rendition Vérité cards. | `RDV2X_FOUNDATION`, `RDV2X_REGISTER_RESEARCH_CARDS` |
+| `rage128-vulkan` | On | Optional Rage 128 Vulkan rasterizer in either frontend. Also enable it in the emulated card settings. | `R128_VULKAN_INCLUDE_DIR` header probe |
+| `rendition` | On | Build and register experimental Rendition Vérité cards. | `RDV2X_FOUNDATION`, `RDV2X_REGISTER_RESEARCH_CARDS` |
 | `automation` | Off | Allow a Unix or TCP control endpoint via `--automation`. | `AUTOMATION` |
 | `gdbstub` | Off | Start a remote debugger when a machine starts. Requires `-jit`. | `GDBSTUB` |
 | `modem-config` | Off | Advanced emulated modem settings. | `ENABLE_MODEM_ADVANCED_CONFIG` |
@@ -191,9 +193,11 @@ services. The VFIO helper can detach host PCI devices in the same IOMMU
 group and raise memory-lock limits. Leave it disabled unless you intend
 to pass hardware through.
 
-The overlay keeps Discord opt-in for privacy. Upstream enables the Vérité
-research cards by default and enables MAXX and VFIO with development builds.
-These features are independent opt-ins here. Disabled VDE and Rage 128 GPU
+The overlay keeps Discord opt-in for privacy and preserves upstream's enabled
+Vérité research cards. The Rage 128 Vulkan rasterizer also stays on by default
+(previous Qt builds detected its headers automatically). MAXX and privileged
+VFIO are independent opt-ins instead of being enabled automatically with the
+development hardware. Disabled VDE and Rage 128 GPU
 probes use empty cached paths so installed headers cannot enable them.
 Portage enforces the server prerequisites that upstream otherwise enables
 implicitly. Building with `gdbstub` would silently disable the JIT upstream.
@@ -217,7 +221,11 @@ Portage manages optional MIDI libraries, VDE, LibVNCServer and the VFIO
 helper dependencies. Upstream can also load `net-libs/libpcap` for packet
 capture, `app-text/ghostscript-gpl` for PostScript output and, under Qt,
 `games-util/gamemode` for GameMode integration. These are optional runtime
-discoveries without upstream build switches. Upstream's private libchdr
+discoveries without upstream build switches. Daemon Tools MDS v2/MDX images
+and Aaru images (including Aaru-backed writable optical media) additionally
+need the dynamically loaded `mdsx.so` and `libaaruformat.so`, respectively.
+These auxiliary libraries are not packaged by this overlay or the Gentoo tree
+as of this review; the standard image formats remain available. Upstream's private libchdr
 uses system zlib and zstd. The emulator installs no standalone libchdr files.
 
 ### Firmware ownership
@@ -237,7 +245,7 @@ firmware is committed to this overlay.
 
 ## librashader (versioned)
 
-`media-libs/librashader-0.12.1` is a separate `~amd64` package. Portage
+`media-libs/librashader-0.12.1-r1` is a separate `~amd64` package. Portage
 fetches and verifies the release tarball and every locked Cargo crate.
 Cargo builds frozen against the local vendor directory. 86Box uses its
 own C loader to open `librashader.so` and requires the Vulkan runtime.
@@ -309,7 +317,9 @@ stub, and Qt with experimental VFIO and both Qt-only default extras disabled.
 A daily run at **04:23 UTC** tests the default profile against fresh upstream
 sources, even if the overlay has not changed.
 
-The jobs can use signed Gentoo binaries for dependencies. They compile
+The maximum profile also builds librashader with both rendering runtimes,
+its static archive and its CLI. The jobs can use signed Gentoo binaries for
+dependencies. They compile
 86Box from source with the container network disconnected, compare effective
 flags, CMake results, compiler definitions and ELF dependencies, and check
 desktop files, optional components and `--help`. Each successful job uploads
