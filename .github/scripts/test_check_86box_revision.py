@@ -1,9 +1,6 @@
 import bz2
 import importlib.util
-import json
 from pathlib import Path
-import subprocess
-import sys
 from tempfile import TemporaryDirectory
 import unittest
 
@@ -34,22 +31,25 @@ class RevisionTest(unittest.TestCase):
         self.vdb = Path(tmp.name)
         self.log = self.vdb / "build.log"
         self.log.write_bytes(checkout())
+        (self.vdb / "CONTENTS").write_text("obj /usr/bin/86Box\n")
         (self.vdb / "repository").write_text("goonbox-overlay\n")
-        (self.vdb / "USE").write_text("openal qt6\n")
+        (self.vdb / "USE").write_text("amd64 qt6\n")
+        flags = set(MODULE.FEATURES) | {"roms", "vserver-netboot"}
+        (self.vdb / "IUSE").write_text(" ".join(flags))
         self.env(f'declare -x EGIT_VERSION="{SHA}"\n')
 
     def env(self, text):
         (self.vdb / "environment.bz2").write_bytes(bz2.compress(text.encode()))
 
-    def verify(self, audio="openal", sndio="-sndio"):
-        return MODULE.verify(self.log, self.vdb, OVERLAY, audio, sndio)
+    def verify(self, upstream=SHA, flags="qt6"):
+        return MODULE.verify(self.log, self.vdb, OVERLAY, upstream, flags)
 
     def test_fresh_checkout(self):
         self.assertEqual(self.verify(), {
             "package": "app-emulation/86Box-9999::goonbox-overlay",
             "overlay_commit": OVERLAY,
             "upstream_commit": SHA,
-            "audio_use": ["openal", "-sndio"],
+            "use": ["qt6"],
         })
 
     def test_cached_checkout_ignores_dependency(self):
@@ -78,17 +78,41 @@ class RevisionTest(unittest.TestCase):
 
     def test_checks_effective_use_and_repo(self):
         with self.assertRaisesRegex(ValueError, "installed USE"):
-            self.verify("-openal", "sndio")
+            self.verify(flags="qt6 vde")
         (self.vdb / "repository").write_text("gentoo\n")
         with self.assertRaisesRegex(ValueError, "goonbox-overlay"):
             self.verify()
 
-    def test_cli_receipt_with_negative_flags(self):
-        (self.vdb / "USE").write_text("qt6\n")
-        output = subprocess.check_output(
-            [sys.executable, str(SCRIPT), "--", str(self.log), str(self.vdb), OVERLAY, "-openal", "-sndio"]
-        )
-        self.assertEqual(json.loads(output)["audio_use"], ["-openal", "-sndio"])
+    def test_snapshot_mismatch_even_if_log_matches_environment(self):
+        with self.assertRaisesRegex(ValueError, "captured master"):
+            self.verify(upstream=ALT)
+        with self.assertRaisesRegex(ValueError, "full commit SHA"):
+            self.verify(upstream="master")
+
+    def test_empty_profile_and_unexpected_feature(self):
+        (self.vdb / "USE").write_text("amd64")
+        self.assertEqual(self.verify(flags="")["use"], [])
+        (self.vdb / "USE").write_text("qt6 vde")
+        with self.assertRaisesRegex(ValueError, "installed USE"):
+            self.verify()
+
+    def test_live_ebuild(self):
+        # The CI-only git-r3 override must never mask an ebuild pin.
+        ebuild = SCRIPT.parents[2] / "app-emulation/86Box/86Box-9999.ebuild"
+        text = ebuild.read_text()
+        self.assertIn('EGIT_BRANCH="master"', text)
+        self.assertNotIn("EGIT_COMMIT", text)
+        self.assertNotIn("EGIT_OVERRIDE", text)
+
+    def test_private_library_install(self):
+        (self.vdb / "CONTENTS").write_text("obj /usr/lib64/libchdr.so.0.3")
+        with self.assertRaisesRegex(ValueError, "private libchdr"):
+            self.verify()
+
+    def test_unused_argument(self):
+        self.log.write_bytes(checkout() + b"Manually-specified variables were not used by the project:")
+        with self.assertRaisesRegex(ValueError, "unused CMake"):
+            self.verify()
 
 
 if __name__ == "__main__":

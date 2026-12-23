@@ -481,32 +481,28 @@ SRC_URI="
 S="${WORKDIR}/${PN}-${PN}-v${PV}"
 
 LICENSE="|| ( GPL-3 MPL-2.0 ) MIT"
-LICENSE+=" Apache-2.0 BSD-2 BSD ISC MIT MPL-2.0 MPL-2.0 Unicode-3.0 ZLIB"
+LICENSE+=" Apache-2.0 BSD-2 BSD ISC MIT MPL-2.0 Unicode-3.0 ZLIB"
 SLOT="0"
 KEYWORDS="~amd64"
 
-IUSE="lto opengl static-libs tools +vulkan wayland X"
+IUSE="lto opengl static-libs tools +vulkan"
 REQUIRED_USE="|| ( opengl vulkan )"
 
-DEPEND="
-	wayland? ( dev-libs/wayland )
-	X? (
-		x11-libs/libX11
-		x11-libs/libxcb
-	)
-"
-
+# Only the CLI's OpenGL test renderer builds glfw-sys and needs X11.
 RDEPEND="
-	${DEPEND}
 	opengl? ( media-libs/libglvnd )
 	vulkan? ( media-libs/vulkan-loader )
-	wayland? ( x11-libs/libxkbcommon )
-	X? ( x11-libs/libxkbcommon )
+	tools? ( opengl? (
+		x11-libs/libX11
+		x11-libs/libXcursor
+		x11-libs/libXi
+		x11-libs/libXinerama
+		x11-libs/libXrandr
+	) )
 "
-
+DEPEND="${RDEPEND}"
 BDEPEND="
 	dev-build/cmake
-	dev-util/cbindgen
 	virtual/pkgconfig
 "
 
@@ -523,16 +519,17 @@ src_compile() {
 	fi
 
 	local features=()
-	use opengl && features+=( "runtime-opengl" )
-	use vulkan && features+=( "runtime-vulkan" )
+	use opengl && features+=( opengl )
+	use vulkan && features+=( vulkan )
 
-	# Add a SONAME linker flag to the C API target
+	# 86Box dlopens this exact unversioned SONAME. Headers ship in the tag.
 	RUSTFLAGS="${RUSTFLAGS} -C link-arg=-Wl,-soname,librashader.so" \
-		cargo_src_compile -p librashader-capi --no-default-features \
-		--features $(IFS=,; echo "${features[*]}")
+		cargo_src_compile --frozen -p librashader-capi --no-default-features \
+		"${features[@]/#/--features=runtime-}"
 
 	if use tools; then
-		cargo_src_compile -p librashader-cli
+		cargo_src_compile --frozen -p librashader-cli --no-default-features \
+			"${features[@]/#/--features=}"
 	fi
 }
 

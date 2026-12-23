@@ -73,7 +73,8 @@ jobs:
           plan=$(mktemp)
           emerge "${opts[@]}" --pretend --tree "$atom" | tee "$plan"
           grep -Eq '^\[ebuild[^]]*\][[:space:]]+app-emulation/86Box-roms-9999::goonbox-overlay([[:space:]]|$)' "$plan"
-          emerge "${opts[@]}" --oneshot "$atom"
+          emerge "${opts[@]}" --onlydeps "$atom"
+          FEATURES="$(portageq envvar FEATURES) keepwork" emerge "${opts[@]}" --oneshot "$atom"
 
           vdb=/var/db/pkg/app-emulation/86Box-roms-9999
           test "$(cat "$vdb/repository")" = goonbox-overlay
@@ -83,6 +84,17 @@ jobs:
           grep -Eq '^obj /usr/share/86Box/roms/' "$vdb/CONTENTS"
           count=$(find "$rom_dir" -type f -size +0c -printf . | wc -c)
           test "$count" -gt 0
+
+          # Compare the entire live tree, including renames and new firmware directories.
+          src=/var/tmp/portage/app-emulation/86Box-roms-9999/work/86Box-roms-9999
+          for dir in "$src"/*/; do
+            diff -qr -- "$dir" "$rom_dir/$(basename "$dir")"
+          done
+          for chip in 01 02 03 04; do
+            rom=nec_d27c256d-15_cpu_extboard_yll$chip.bin
+            test -s "$rom_dir/machines/pc9801vx/$rom"
+            test ! -L "$rom_dir/machines/pc9801/$rom"
+          done
 
           # The saved ebuild environment is data. Never source or eval it.
           # Accept exactly one complete EGIT_VERSION assignment with a full SHA.

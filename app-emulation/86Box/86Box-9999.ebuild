@@ -5,137 +5,160 @@ EAPI=8
 
 EGIT_REPO_URI="https://github.com/86Box/86Box.git"
 EGIT_BRANCH="master"
-# Keep the last validated audio backends while upstream #9615 is evaluated.
-EGIT_COMMIT="943cf2256f45c104d93b23f9ac29af89f6c41dd5"
 
-inherit cmake flag-o-matic git-r3 xdg-utils
+inherit cmake flag-o-matic git-r3 xdg
 
 DESCRIPTION="Emulator of x86-based machines based on PCem"
-HOMEPAGE="https://github.com/86Box/86Box"
+HOMEPAGE="https://86box.net/ https://github.com/86Box/86Box"
 
-# BSD for bundled SAASound; MIT for the XTCE-Blue CPU cores.
-LICENSE="BSD GPL-2+ MIT"
+LICENSE="BSD BSD-2 GPL-2+ LGPL-2.1 MIT"
 SLOT="0"
-IUSE="+disasm discord experimental +fluidsynth +librashader +munt +openal +qt6 roms sndio +soundcanvas +threads vde vfio vnc"
-REQUIRED_USE="librashader? ( qt6 ) vfio? ( experimental )"
+IUSE="
+	automation +disasm discord experimental +fluidsynth gdbstub +jit +librashader
+	modem-config +munt +qt6 rage128-maxx rage128-vulkan rendition roms +rtmidi
+	sdl-imgui sdl-shaders +soundcanvas +threads vde vfio vnc
+	vserver-ftp vserver-ipx vserver-netbeui vserver-netboot vserver-pptp
+	vserver-smb vserver-wins
+"
+REQUIRED_USE="
+	!qt6? ( !disasm !discord !librashader !vnc )
+	qt6? ( !sdl-imgui !sdl-shaders )
+	gdbstub? ( !jit )
+	vfio? ( experimental )
+	vserver-smb? ( vserver-wins )
+	vserver-ipx? ( vserver-smb )
+	vserver-netbeui? ( vserver-smb )
+	vserver-pptp? ( vserver-smb )
+"
 
-DEPEND="
-	dev-libs/libevdev
+COMMON_DEPEND="
+	app-arch/libarchive:=
+	app-arch/zstd:=
 	dev-libs/libserialport
 	media-libs/freetype:2=
 	media-libs/libpng:=
 	media-libs/libsdl3
 	media-libs/libsndfile
 	media-libs/openal
-	media-libs/rtmidi
 	net-libs/libslirp
+	virtual/libiconv
 	virtual/zlib:=
 	fluidsynth? ( media-sound/fluidsynth:= )
-	!openal? ( app-emulation/faudio )
 	munt? ( media-libs/munt-mt32emu )
-	sndio? ( media-sound/sndio:= )
-	vde? ( net-misc/vde )
+	rtmidi? (
+		media-libs/rtmidi:=
+		|| ( media-libs/rtmidi[alsa] media-libs/rtmidi[jack] )
+	)
 	qt6? (
-		dev-util/vulkan-headers
+		dev-libs/libevdev
 		dev-libs/wayland
 		dev-qt/qtbase:6=[gui,network,opengl,vulkan,widgets]
 		x11-libs/libX11
 		x11-libs/libXi
-		x11-libs/libxkbcommon
+		x11-libs/libxcb:=[xkb]
+		x11-libs/libxkbcommon[X]
 	)
-	vnc? ( net-libs/libvncserver )
+	!qt6? ( || ( media-libs/libsdl3[X] media-libs/libsdl3[wayland] media-libs/libsdl3[kms] ) )
+	sdl-shaders? ( media-libs/libglvnd media-libs/libsdl3[opengl] )
+	vde? ( net-misc/vde )
+	vnc? ( net-libs/libvncserver[threads] )
 "
-RDEPEND="${DEPEND}
+DEPEND="${COMMON_DEPEND}
+	sys-kernel/linux-headers
+	qt6? ( dev-util/vulkan-headers )
+	rage128-vulkan? ( dev-util/vulkan-headers )
+"
+RDEPEND="${COMMON_DEPEND}
+	!qt6? ( dev-libs/libedit )
 	librashader? ( media-libs/librashader[vulkan] )
-	qt6? ( dev-qt/qttranslations:6 )
+	qt6? ( media-libs/vulkan-loader )
+	rage128-vulkan? ( media-libs/vulkan-loader )
 	roms? ( app-emulation/86Box-roms )
-	vfio? ( sys-auth/polkit )
+	vfio? ( sys-apps/kmod sys-apps/util-linux sys-auth/polkit )
 "
 BDEPEND="
 	virtual/pkgconfig
 	qt6? (
 		dev-qt/qttools:6[linguist,opengl]
 		dev-qt/qttranslations:6
-		kde-frameworks/extra-cmake-modules
+		dev-util/wayland-scanner
 	)
 "
 
-PATCHES=(
-	"${FILESDIR}/${PN}-9999-prefer-faudio.patch"
-	"${FILESDIR}/${PN}-9999-ad1816-stereo-stride.patch"
-)
-
 src_configure() {
-	# LTO needs to be filtered
-	# See https://bugs.gentoo.org/854507
+	# Gentoo bug 854507. Upstream CompilerFlags.cmake supplies -fno-strict-aliasing.
 	filter-lto
-	append-flags -fno-strict-aliasing
-	use openal || append-cflags -DGOONBOX_PREFER_FAUDIO
 
 	local mycmakeargs=(
-		-DCPPTHREADS="$(usex threads)"
-		# Never allow CMake to fetch untracked dependencies outside src_unpack.
-		-DFETCHCONTENT_FULLY_DISCONNECTED="ON"
-		-DLIBRASHADER="$(usex librashader)"
-		-DLIBRASHADER_STATIC="OFF"
-		-DDEV_BRANCH="$(usex experimental)"
-		-DDISCORD="$(usex discord)"
-		-DDISASM="$(usex disasm)"
-		-DDYNAREC="ON"
-		-DFAUDIO="$(usex openal OFF ON)"
-		-DFLUIDSYNTH="$(usex fluidsynth)"
-		# find_path(HAS_VDE) must not auto-enable VDE with USE=-vde.
-		# An empty defined cache PATH skips its search; the enabled path is
-		# where net-misc/vde installs libvdeplug.h.
-		-DHAS_VDE:PATH="$(usex vde "${EPREFIX}/usr/include" "")"
-		-DMINITRACE="OFF"
-		-DMUNT="$(usex munt)"
-		-DMUNT_EXTERNAL="$(usex munt)"
-		-DPREFER_STATIC="OFF"
-		-DQT="$(usex qt6)"
-		-DRELEASE="ON"
-		-DRTMIDI="ON"
-		-DSDL2="OFF"
-		-DSNDIO="$(usex sndio)"
-		-DSOUNDCANVAS="$(usex soundcanvas)"
-		$(usex qt6 '-DUSE_QT6=ON' '')
-		-DVFIO="$(usex vfio)"
-		-DVNC="$(usex vnc)"
+		# cmake.eclass defaults to ON, which also installs a private copy of libchdr.
+		-DBUILD_SHARED_LIBS=OFF
+		-DFETCHCONTENT_FULLY_DISCONNECTED=ON
+		-DRELEASE=ON
+		-DSDL2=OFF
+		-DQT=$(usex qt6)
+		-DCPPTHREADS=$(usex threads)
+		-DDYNAREC=$(usex jit)
+		-DGDBSTUB=$(usex gdbstub)
+		-DAUTOMATION=$(usex automation)
+		-DDISASM=$(usex disasm)
+		-DDISCORD=$(usex discord)
+		-DFLUIDSYNTH=$(usex fluidsynth)
+		-DMUNT=$(usex munt)
+		-DRTMIDI=$(usex rtmidi)
+		-DSOUNDCANVAS=$(usex soundcanvas)
+		-DDEV_BRANCH=$(usex experimental)
+		-DRAGE128_MAXX=$(usex rage128-maxx)
+		-DRDV2X_FOUNDATION=$(usex rendition)
+		-DRDV2X_REGISTER_RESEARCH_CARDS=$(usex rendition)
+		-DVNC=$(usex vnc)
+		-DENABLE_MODEM_ADVANCED_CONFIG=$(usex modem-config)
+		-DENABLE_VSERVER_BOOTP=$(usex vserver-netboot)
+		-DENABLE_VSERVER_RARP=$(usex vserver-netboot)
+		-DENABLE_VSERVER_FTP=$(usex vserver-ftp)
+		-DENABLE_VSERVER_IPX=$(usex vserver-ipx)
+		-DENABLE_VSERVER_NETBEUI=$(usex vserver-netbeui)
+		-DENABLE_VSERVER_PPTP=$(usex vserver-pptp)
+		-DENABLE_VSERVER_SMB=$(usex vserver-smb)
+		-DENABLE_VSERVER_WINS=$(usex vserver-wins)
 	)
+	# Defined empty paths suppress find_path, even with headers installed.
+	use vde || mycmakeargs+=( -DHAS_VDE:PATH= )
+	use rage128-vulkan || mycmakeargs+=( -DR128_VULKAN_INCLUDE_DIR:PATH= )
+	use munt && mycmakeargs+=( -DMUNT_EXTERNAL=ON )
+	use vnc && mycmakeargs+=( -DCMAKE_REQUIRE_FIND_PACKAGE_LibVNCServer=ON )
+	# VFIO otherwise defaults to ON on the development branch.
+	use experimental && mycmakeargs+=( -DVFIO=$(usex vfio) )
+	if use qt6; then
+		mycmakeargs+=( -DUSE_QT6=ON -DLIBRASHADER=$(usex librashader) )
+		use librashader && mycmakeargs+=( -DLIBRASHADER_STATIC=OFF )
+	else
+		mycmakeargs+=( -DSDL_UI=$(usex sdl-imgui) -DUSE_SDL_SHADER=$(usex sdl-shaders) )
+	fi
 
 	cmake_src_configure
 }
 
 src_install() {
-	# Current upstream CMake already installs desktop integration and icons.
-	# The 6.0 ebuild's manually installed 96/192/512px icons no longer exist.
 	cmake_src_install
 
-	# Retain the copyright and license notice for the bundled XTCE-Blue cores.
-	if [[ -f src/cpu/xtce/LICENSE ]]; then
-		newdoc src/cpu/xtce/LICENSE XTCE-Blue-LICENSE
-	fi
-
-	# SAASound is statically linked and requires its notice with binaries.
-	if [[ -f src/sound/saasound/LICENCE ]]; then
-		newdoc src/sound/saasound/LICENCE SAASound-LICENSE
+	newdoc src/cpu/xtce/LICENSE XTCE-Blue-LICENSE
+	newdoc src/sound/saasound/LICENCE SAASound-LICENSE
+	newdoc src/sound/ayumi/LICENSE ayumi-LICENSE
+	newdoc src/floppy/lzf/LICENSE lzf-LICENSE
+	newdoc src/disk/minivhd/LICENSE MiniVHD-LICENSE
+	newdoc src/osd/imgui/LICENSE.txt ImGui-LICENSE
+	newdoc src/cdrom/libchdr/LICENSE.txt libchdr-LICENSE
+	if use disasm; then
+		newdoc src/qt/zydis/zydis/LICENSE Zydis-LICENSE
+		newdoc src/qt/zydis/zycore/LICENSE Zycore-LICENSE
 	fi
 }
 
 pkg_postinst() {
-	xdg_desktop_database_update
-	xdg_icon_cache_update
+	xdg_pkg_postinst
 
-	if use roms; then
-		elog "System ROMs are installed by app-emulation/86Box-roms."
-	else
-		elog "In order to use 86Box, you will need some roms for various emulated systems."
-		elog "Enable USE=roms to have Portage manage the upstream ROM collection."
-		elog "See https://github.com/86Box/roms for more information."
+	if ! use roms; then
+		elog "86Box needs firmware. Enable USE=roms for Portage-managed ROMs"
+		elog "or put your own firmware in ~/.local/share/86Box/roms."
 	fi
-}
-
-pkg_postrm() {
-	xdg_desktop_database_update
-	xdg_icon_cache_update
 }

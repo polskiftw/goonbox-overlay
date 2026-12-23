@@ -2,22 +2,36 @@
 <!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
 <pkgmetadata>
 	<longdescription>
-		86Box is a low level x86 emulator that runs older operating systems and software
-		designed for IBM PC systems and compatibles from 1981 through
-		fairly recent system designs based on the PCI bus.
+		86Box emulates x86 PCs and their peripherals, with a Qt 6 or SDL 3 frontend.
+		This live package tracks the upstream master branch.
 	</longdescription>
 	<use>
-		<flag name="disasm">Build the Qt memory viewer disassembler from upstream bundled Zydis sources.</flag>
-		<flag name="discord">Enable Discord integration</flag>
-		<flag name="experimental">Enable hardware from devbranch, which may be unstable or unusable.</flag>
-		<flag name="fluidsynth">Enable MIDI support through <pkg>media-sound/fluidsynth</pkg>.</flag>
-		<flag name="librashader">Build Qt Vulkan shader support and install the required librashader runtime automatically.</flag>
-		<flag name="munt">Enable MIDI MT-32 support through <pkg>media-libs/munt-mt32emu</pkg>.</flag>
-		<flag name="sndio">Build the optional sndio audio backend using <pkg>media-sound/sndio</pkg>.</flag>
-		<flag name="soundcanvas">Enable Sound Canvas CLAP host support.</flag>
-		<flag name="roms">Install the full upstream firmware collection using <pkg>app-emulation/86Box-roms</pkg>.</flag>
-		<flag name="vfio">Allow experimental VFIO PCI passthrough, installing the privileged device helper and polkit policy; requires experimental.</flag>
-		<flag name="vde">Enable virtual networking through <pkg>net-misc/vde</pkg>.</flag>
+		<flag name="automation">Allow external control over a Unix or TCP socket selected on the command line.</flag>
+		<flag name="disasm">Include the Zydis disassembler in the Qt memory viewer.</flag>
+		<flag name="discord">Enable Discord Rich Presence in the Qt VM manager.</flag>
+		<flag name="experimental">Enable upstream development hardware including Matrox G100 and AC'97 softmodem support. PCI passthrough requires vfio separately.</flag>
+		<flag name="fluidsynth">Synthesize MIDI using <pkg>media-sound/fluidsynth</pkg>.</flag>
+		<flag name="gdbstub">Start a remote GDB server when a machine starts. Listens on all IPv4 interfaces and requires the CPU interpreter.</flag>
+		<flag name="librashader">Load <pkg>media-libs/librashader</pkg> dynamically for Qt Vulkan shader presets.</flag>
+		<flag name="modem-config">Show advanced emulated modem settings.</flag>
+		<flag name="munt">Emulate Roland MT-32 MIDI devices using <pkg>media-libs/munt-mt32emu</pkg>.</flag>
+		<flag name="rage128-maxx">Enable the experimental ATI Rage Fury MAXX card.</flag>
+		<flag name="rage128-vulkan">Build the optional Vulkan rasterizer for emulated ATI Rage 128 cards.</flag>
+		<flag name="rendition">Build and register the experimental Rendition Vérité PCI cards.</flag>
+		<flag name="roms">Install the upstream firmware collection using <pkg>app-emulation/86Box-roms</pkg>.</flag>
+		<flag name="rtmidi">Connect to host MIDI inputs and outputs using <pkg>media-libs/rtmidi</pkg>.</flag>
+		<flag name="sdl-imgui">Add the ImGui status bar to the SDL frontend.</flag>
+		<flag name="sdl-shaders">Use the OpenGL ES 2 shader pipeline in the SDL frontend.</flag>
+		<flag name="soundcanvas">Build Sound Canvas CLAP plugin hosting and 88Emu support.</flag>
+		<flag name="vde">Connect to Virtual Distributed Ethernet switches using <pkg>net-misc/vde</pkg>.</flag>
+		<flag name="vfio">Enable experimental PCI passthrough with a privileged VFIO helper and polkit policy.</flag>
+		<flag name="vserver-ftp">Enable the read-only FTP server for guests.</flag>
+		<flag name="vserver-ipx">Allow IPX access to the virtual SMB server.</flag>
+		<flag name="vserver-netbeui">Allow NetBEUI access to the virtual SMB server.</flag>
+		<flag name="vserver-netboot">Support legacy guest network boot via RARP and BOOTP on SLiRP.</flag>
+		<flag name="vserver-pptp">Enable the virtual SMB server's PPTP VPN endpoint.</flag>
+		<flag name="vserver-smb">Enable the guest-facing SMB file server with WINS name service.</flag>
+		<flag name="vserver-wins">Enable WINS name service for guest systems.</flag>
 	</use>
 	<upstream>
 		<bugs-to>https://github.com/86Box/86Box/issues</bugs-to>

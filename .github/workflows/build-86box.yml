@@ -1,6 +1,8 @@
 name: 86Box - Full Gentoo build
 
 on:
+  schedule:
+    - cron: "23 4 * * *"
   workflow_dispatch:
   push:
     paths:
@@ -8,41 +10,52 @@ on:
       - "media-libs/librashader/**"
       - ".github/workflows/build-86box.yml"
       - ".github/workflows/live-build-common.yml"
-      - ".github/scripts/check-86box-revision.py"
-      - ".github/scripts/test_check_86box_revision.py"
+      - ".github/scripts/*86box*"
   pull_request:
     paths:
       - "app-emulation/86Box/**"
       - "media-libs/librashader/**"
       - ".github/workflows/build-86box.yml"
       - ".github/workflows/live-build-common.yml"
-      - ".github/scripts/check-86box-revision.py"
-      - ".github/scripts/test_check_86box_revision.py"
+      - ".github/scripts/*86box*"
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-86box-${{ github.ref }}
+  group: build-86box-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  validate:
-    # Same-repo pull requests already get a push run; avoid duplicate builds.
-    # Fork PRs still run because they do not trigger push CI in this repository.
+  snapshot:
+    # Same-repository PRs already get a push run.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.master.outputs.revision }}
+    steps:
+      - name: Capture upstream master once for all builds
+        id: master
+        run: |
+          set -euo pipefail
+          sha=$(git ls-remote --exit-code https://github.com/86Box/86Box.git refs/heads/master | cut -f1)
+          [[ $sha =~ ^[0-9a-f]{40}$ ]]
+          echo "revision=$sha" | tee -a "$GITHUB_OUTPUT"
+          echo "Testing [86Box master at $sha](https://github.com/86Box/86Box/commit/$sha)" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Test revision and feature checks
+        run: python3 .github/scripts/test_check_86box_revision.py
+
+  validate:
+    needs: snapshot
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - audio-use: openal
-            sndio-use: "-sndio"
-          - audio-use: "-openal"
-            sndio-use: "-sndio"
-          - audio-use: openal
-            sndio-use: sndio
+        profile: ${{ fromJSON(github.event_name == 'schedule' && '["default"]' || '["default","minimal","maximum","sdl","vfio"]') }}
     uses: ./.github/workflows/live-build-common.yml
     with:
       target: 86box
-      audio-use: ${{ matrix.audio-use }}
-      sndio-use: ${{ matrix.sndio-use }}
+      profile: ${{ matrix.profile }}
+      upstream: ${{ needs.snapshot.outputs.revision }}
