@@ -528,7 +528,10 @@ src_compile() {
 		"${features[@]/#/--features=runtime-}"
 
 	if use tools; then
+		# The CLI imports Naga for reflection and WGSL transpilation even
+		# when its optional wgpu renderer is disabled.
 		cargo_src_compile --frozen -p librashader-cli --no-default-features \
+			--features=librashader/reflect-naga \
 			"${features[@]/#/--features=}"
 	fi
 }
