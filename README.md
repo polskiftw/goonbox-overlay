@@ -82,39 +82,27 @@ The package builds upstream's `NON_PORTABLE` configuration. Portage manages read
 
 `emerge --sync` updates the overlay but does not automatically rebuild a live package at newer upstream commits. Use `emerge -1av =games-action/ship-of-harkinian-9999` or `app-portage/smart-live-rebuild` to refresh installed Git-backed sources.
 
-## 86Box: live emulator and ROM set
+## 86Box live emulator and firmware
 
-The overlay provides `app-emulation/86Box-9999`, adapted from Gentoo's
-official 6.0 ebuild to track 86Box's `master` branch through `git-r3`.
-It preserves upstream defaults for the retained Gentoo USE switches. The
-upstream-removed `NEW_DYNAREC` build option is no longer exposed; remove
-`new-dynarec` from any local `package.use` entry. The overlay also exposes:
+Both `9999` ebuilds use `git-r3` to follow `master` directly in
+[86Box](https://github.com/86Box/86Box) and [86Box/roms](https://github.com/86Box/roms).
+The emulator is patch-free. A live rebuild can pick up incompatible upstream changes.
+Syncing the overlay alone leaves the installed binaries and firmware unchanged.
 
-- `roms` (off): install the separately managed firmware ROM collection.
-- `librashader` (on): compile Qt Vulkan shader support and automatically
-  install `media-libs/librashader[vulkan]`. Requires `qt6`.
-- `sndio` (off): build the optional sndio backend and make it selectable in Preferences.
-- `soundcanvas` (on): compile Sound Canvas CLAP host support.
-- `disasm` (on): build the Zydis-backed Qt memory viewer disassembler; turn it off to omit that feature.
-- `vfio` (off): permit experimental PCI device passthrough. Requires `experimental` and installs a privileged VFIO setup helper and polkit policy.
+**Migrating from the pinned build**
 
-86Box now requires OpenAL in both builds. The `openal` USE flag keeps
-OpenAL as the default output. With `-openal`, the build also enables FAudio
-and keeps it as the default when no output backend is set. The `-openal`
-build can still select OpenAL explicitly or use it for audio capture.
-An explicit backend setting (including None) overrides the default
-when that backend is available.
-The `vde` USE flag now fully controls VDE detection, including on machines
-where its headers happen to be installed.
+Remove `openal`, `sndio` and their negative forms from 86Box entries in
+`package.use`. OpenAL is always required. Remove any old `new-dynarec`
+setting as well. Use `-jit` for the CPU interpreter. SDL users must disable
+the default Qt-only features as shown below. Enable `rendition` to keep
+the experimental Vérité cards, and `rage128-maxx` for the dual-GPU MAXX.
+Neither requires enabling the rest of the development hardware.
 
-The ROM package tracks `86Box/roms` `master`, fetches the original
-collection directly during Portage's Git unpack phase, and installs it into
-`/usr/share/86Box/roms`. Each rebuild replaces the Portage-managed ROM
-files, including tracking additions, renames, and removals. ROM binaries
-are **not** stored in this overlay.
+### Installation
 
-Both packages are unkeyworded live ebuilds. To opt in, add to
-`/etc/portage/package.accept_keywords/86box`:
+The live ebuilds have no keywords. On stable amd64, put the applicable lines
+in `/etc/portage/package.accept_keywords/86box`. The shader runtime needs
+the testing keyword only when using `librashader`.
 
 ```text
 =app-emulation/86Box-9999::goonbox-overlay **
@@ -122,76 +110,145 @@ Both packages are unkeyworded live ebuilds. To opt in, add to
 media-libs/librashader ~amd64
 ```
 
-To enable the experimental hardware and install ROMs automatically, add
-to `/etc/portage/package.use/86box`:
-
-```text
-app-emulation/86Box experimental roms
-```
-
-The `experimental` flag alone no longer enables VFIO. If you intentionally
-want PCI passthrough, additionally enable `vfio`:
-
-```text
-app-emulation/86Box experimental vfio
-```
-
-This installs a privileged device setup helper and a polkit authorization
-policy; leave `vfio` off unless you use that functionality. For a smaller Qt
-build, use `-disasm` to omit the bundled memory-viewer disassembler.
-
-The ROMs have no single permissive redistribution license: upstream
-notes that the files belong to their respective copyright holders.
-Accept this license only for the ROM package, for local use, in
-`/etc/portage/package.license/86box`:
+To install the separate firmware package, enable `roms` in
+`/etc/portage/package.use/86box` and accept the license for this package
+alone in `/etc/portage/package.license/86box` if appropriate for your use.
 
 ```text
 app-emulation/86Box-roms all-rights-reserved
 ```
 
-Then install the emulator and its optional ROM dependency:
+Example `package.use` entries follow. Choose one and adjust it for your system.
+
+```text
+# Qt with Portage-managed firmware
+app-emulation/86Box roms
+
+# SDL frontend with its optional status bar and shader pipeline
+app-emulation/86Box -qt6 -disasm -librashader -discord -vnc sdl-imgui sdl-shaders
+
+# Qt with the experimental hardware and privileged PCI helper
+app-emulation/86Box experimental vfio
+
+# Guest SMB service over IPX
+app-emulation/86Box vserver-wins vserver-smb vserver-ipx
+```
 
 ```sh
 emerge --sync
 emerge -av =app-emulation/86Box-9999
-```
-
-`emerge --sync` updates the **overlay**, not automatically the installed
-source revisions from upstream. To explicitly refresh both live packages
-and remove outdated Portage-owned ROMs:
-
-```sh
+# Refresh the emulator and, if installed, the independent live ROM set
 emerge -1av =app-emulation/86Box-9999 =app-emulation/86Box-roms-9999
 ```
 
-Alternatively, `app-portage/smart-live-rebuild` can detect which
-installed Git-backed live packages have new upstream commits and rebuild
-only those. It does not run automatically unless you schedule it.
+`app-portage/smart-live-rebuild` can also check installed live packages.
+For an exact revision, inspect the `git-r3` checkout line in the build log.
 
-Upstream development now defaults to SDL3, and the live ebuild follows
-that upstream choice. The ebuild uses system `media-libs/libsdl3`, explicitly
-disables SDL2, and does not need a separate backend USE flag. Gentoo's SDL3
-3.2 series is stable on amd64; newer SDL3 releases may still be `~amd64`,
-so only unmask them if you specifically need one. Current upstream CMake
-installs desktop assets itself, unlike the released 6.0 tree. Changes to
-upstream dependencies or build options may require future updates.
+### USE flags
+
+Defaults below are ebuild defaults before profile and user overrides. Check
+effective settings with `emerge -pv =app-emulation/86Box-9999`.
+
+| USE flag | Default | What it controls | Upstream CMake |
+| --- | --- | --- | --- |
+| `qt6` | On | Qt 6 UI and VM manager. Disable for the SDL 3 frontend. | `QT`, `USE_QT6` |
+| `disasm` | On | Zydis disassembly in the Qt memory viewer. Requires `qt6`. | `DISASM` |
+| `librashader` | On | Vulkan shader presets via the shared library. Requires `qt6`. | `LIBRASHADER`, `LIBRASHADER_STATIC=OFF` |
+| `discord` | Off | Rich Presence in the VM manager. Requires `qt6`. | `DISCORD` |
+| `vnc` | Off | Network-accessible VNC renderer. Requires `qt6`. | `VNC` |
+| `sdl-imgui` | Off | ImGui status bar in SDL. Requires `-qt6`. | `SDL_UI` |
+| `sdl-shaders` | Off | GLES 2 shader pipeline in SDL. Requires `-qt6`. | `USE_SDL_SHADER` |
+| `jit` | On | Dynamic x86 CPU recompilation. | `DYNAREC` |
+| `threads` | On | C++ threads. Disabling selects the native POSIX thread implementation. | `CPPTHREADS` |
+| `rtmidi` | On | MIDI input and output through host ALSA or JACK ports. | `RTMIDI` |
+| `fluidsynth` | On | SoundFont MIDI synthesis. | `FLUIDSYNTH` |
+| `munt` | On | Roland MT-32 emulation using system MUNT. Requires suitable firmware. | `MUNT`, `MUNT_EXTERNAL=ON` |
+| `soundcanvas` | On | Sound Canvas CLAP hosting and 88Emu support. Supply your own plugins. | `SOUNDCANVAS` |
+| `roms` | Off | Pull in the separately licensed firmware collection. | Portage runtime dependency only |
+| `experimental` | Off | Development hardware including Matrox G100, Super I/O detection and AC'97 softmodem code. | `DEV_BRANCH` |
+| `vfio` | Off | PCI passthrough, privileged setup helper and polkit policy. Requires `experimental`. | `VFIO` |
+| `rage128-maxx` | Off | Experimental ATI Rage Fury MAXX. | `RAGE128_MAXX` |
+| `rage128-vulkan` | Off | Optional Rage 128 Vulkan rasterizer in either frontend. Also enable it in the emulated card settings. | `R128_VULKAN_INCLUDE_DIR` header probe |
+| `rendition` | Off | Build and register experimental Rendition Vérité cards. | `RDV2X_FOUNDATION`, `RDV2X_REGISTER_RESEARCH_CARDS` |
+| `automation` | Off | Allow a Unix or TCP control endpoint via `--automation`. | `AUTOMATION` |
+| `gdbstub` | Off | Start a remote debugger when a machine starts. Requires `-jit`. | `GDBSTUB` |
+| `modem-config` | Off | Advanced emulated modem settings. | `ENABLE_MODEM_ADVANCED_CONFIG` |
+| `vde` | Off | Virtual Distributed Ethernet using the dynamically loaded VDE plug library. | `HAS_VDE`, `VDE_LIB` probes |
+| `vserver-wins` | Off | Guest WINS name service. | `ENABLE_VSERVER_WINS` |
+| `vserver-smb` | Off | Guest SMB file server. Requires `vserver-wins`. | `ENABLE_VSERVER_SMB` |
+| `vserver-netbeui` | Off | NetBEUI access to SMB. Requires `vserver-smb`. | `ENABLE_VSERVER_NETBEUI` |
+| `vserver-ipx` | Off | IPX access to SMB. Requires `vserver-smb`. | `ENABLE_VSERVER_IPX` |
+| `vserver-pptp` | Off | Virtual server PPTP endpoint. Requires `vserver-smb`. | `ENABLE_VSERVER_PPTP` |
+| `vserver-ftp` | Off | Read-only FTP service for guests. | `ENABLE_VSERVER_FTP` |
+| `vserver-netboot` | Off | Legacy SLiRP guest boot support through RARP replies and BOOTP-compatible DHCP. | `ENABLE_VSERVER_RARP`, `ENABLE_VSERVER_BOOTP` |
+
+**Access and safety**
+
+The GDB stub binds all IPv4 interfaces, normally on port 12345, and starts
+the guest stopped. Use it only on an isolated machine. Prefer a local Unix
+socket for automation. Restrict access to VNC and legacy file and VPN
+services. The VFIO helper can detach host PCI devices in the same IOMMU
+group and raise memory-lock limits. Leave it disabled unless you intend
+to pass hardware through.
+
+The overlay keeps Discord opt-in for privacy. Upstream enables the Vérité
+research cards by default and enables MAXX and VFIO with development builds.
+These features are independent opt-ins here. Disabled VDE and Rage 128 GPU
+probes use empty cached paths so installed headers cannot enable them.
+Portage enforces the server prerequisites that upstream otherwise enables
+implicitly. Building with `gdbstub` would silently disable the JIT upstream.
+
+### Libraries and data
+
+86Box requires a 64-bit little-endian target. Portage supplies OpenAL, SDL 3,
+libarchive, zstd, zlib, iconv, libpng, FreeType, libsndfile, libserialport
+and libslirp. SDL 3 handles joysticks in both frontends. The SDL frontend
+needs an X11, Wayland or KMS video backend and uses libedit for its monitor.
+SDL shaders also need SDL OpenGL support and GLES 2 from libglvnd.
+
+Qt uses QtBase GUI, Widgets, Network, OpenGL and Vulkan, including private
+GUI headers. The Vulkan headers and loader are required even with
+`-librashader`. The Qt build uses libevdev, X11, Xi, XCB with XKB,
+libxkbcommon with X11 support, Wayland and its scanner. Qt Linguist tools
+compile the translations and QtBase translations are embedded at build
+time. Select a Qt platform plugin that matches your desktop.
+
+Portage manages optional MIDI libraries, VDE, LibVNCServer and the VFIO
+helper dependencies. Upstream can also load `net-libs/libpcap` for packet
+capture, `app-text/ghostscript-gpl` for PostScript output and, under Qt,
+`games-util/gamemode` for GameMode integration. These are optional runtime
+discoveries without upstream build switches. Upstream's private libchdr
+uses system zlib and zstd. The emulator installs no standalone libchdr files.
+
+### Firmware ownership
+
+The ROM package installs every non-hidden top-level firmware directory under
+`/usr/share/86Box/roms`. Both frontends search this location with the default
+XDG data paths. Rebuilding updates the Portage file list, including renames
+and removals. The current emulator reads the four PC-9801VX chips from
+`machines/pc9801vx`. Refresh the emulator alongside the ROMs if upgrading
+from a build that used the old paths.
+
+Keep personal firmware in `$XDG_DATA_HOME/86Box/roms` (normally
+`~/.local/share/86Box/roms`) or pass a separate directory with `--rompath`.
+The ebuild leaves personal files alone. Firmware belongs to its respective
+owners. The package restricts mirroring and binary redistribution, and no
+firmware is committed to this overlay.
 
 ## librashader (versioned)
 
-`media-libs/librashader-0.12.1` builds the upstream Rust C API from its
-pinned release source and the crates in upstream's `Cargo.lock`. Portage
-verifies every distfile's checksums and builds offline, with no dependence
-on an unofficial prepacked Rust dependency archive.
+`media-libs/librashader-0.12.1` is a separate `~amd64` package. Portage
+fetches and verifies the release tarball and every locked Cargo crate.
+Cargo builds frozen against the local vendor directory. 86Box uses its
+own C loader to open `librashader.so` and requires the Vulkan runtime.
+No shader collection is included.
 
-Vulkan runtime support is on by default, matching 86Box's shader backend.
-OpenGL is optional; `X`, `wayland`, `lto`, `tools`, and `static-libs`
-are optional as well. The runtime installs `librashader.so`, which 86Box
-loads dynamically when Vulkan shader presets are used. No shader collection
-is bundled.
-
-The versioned librashader ebuild is `~amd64`; on a stable system, accept
-that keyword as shown in the 86Box section above. `USE=-librashader` on
-86Box avoids this dependency entirely.
+`vulkan` defaults on. `opengl` adds the OpenGL runtime. At least one runtime
+must be enabled. `tools` builds the CLI with the selected runtimes,
+`static-libs` installs the static archive, `lto` enables thin LTO, and
+`debug` selects a debug build. These five flags default off. Remove obsolete
+package-specific `X` and `wayland` settings. They never selected a Cargo
+backend. Only the CLI's OpenGL test renderer needs X11.
 
 ## Repository policy
 
@@ -243,6 +300,22 @@ Full builds compile and install from source inside a fresh Gentoo container
 and may consume significant runner time. The Ship dependency-plan workflow
 dry-runs the patch that disables CMake network fetching. The 86Box dependency
 plan additionally checks the `experimental vfio -disasm` USE configuration.
+
+The [86Box source workflow](.github/workflows/build-86box.yml) captures
+`master` once per run. Packaging changes and manual runs build five profiles
+from that snapshot. They cover the Qt defaults, minimal SDL, a full Qt build
+with experimental devices and no VFIO, SDL with ImGui, shaders and the GDB
+stub, and Qt with experimental VFIO and both Qt-only default extras disabled.
+A daily run at **04:23 UTC** tests the default profile against fresh upstream
+sources, even if the overlay has not changed.
+
+The jobs can use signed Gentoo binaries for dependencies. They compile
+86Box from source with the container network disconnected, compare effective
+flags, CMake results, compiler definitions and ELF dependencies, and check
+desktop files, optional components and `--help`. Each successful job uploads
+a JSON record of the overlay and upstream commits, USE and direct libraries.
+The separate [ROM workflow](.github/workflows/build-86box-roms.yml) compares
+the installed firmware with the fetched tree.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the package-maintenance checklist.
 
